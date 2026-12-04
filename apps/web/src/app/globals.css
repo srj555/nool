@@ -22,6 +22,7 @@
 }
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: calc(57px + env(safe-area-inset-top, 0px));
 }
 body {
   margin: 0;

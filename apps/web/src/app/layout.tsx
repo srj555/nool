@@ -24,7 +24,7 @@ export default async function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   await headers();
   return (
-    <html lang="en">
+    <html lang="en" data-scroll-behavior="smooth">
       <body>
         <ShopProvider>
           <SiteShell>{children}</SiteShell>
