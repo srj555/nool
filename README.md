@@ -2,6 +2,22 @@
 
 **Different hands. One thread.**
 
+## Production foundation — December 2026
+
+The production-oriented application is in [apps/web](apps/web). It uses Next.js and TypeScript, with consumer and staff routes, a server-only commerce layer and versioned PostgreSQL migrations. The repository root retains the original static prototype as a design reference.
+
+- [Engineering plan and reviewed decisions](docs/production/README.md)
+- [Master end-to-end plan](docs/production/plan.md)
+- [Deployment and readiness evidence](docs/production/deployment-readiness.md)
+- [Implementation backlog](docs/production/backlog.md)
+- [PostgreSQL migrations](supabase/migrations)
+
+Run the application from apps/web with `npm ci`, then `npm run dev`. Run `npm run typecheck`, `npm test` and `npm run build` before release. Configure the environment from the documented example in the application folder; never commit credentials.
+
+**Release boundary:** without a configured backend, approved inventory and verified NOOL WhatsApp destination, the application is a labelled preview. Authentication and order submission fail closed. Sample catalogue records are not actual inventory. A successful UI build is not a production security or business-readiness signoff.
+
+## Original prototype
+
 A mobile-first fashion marketplace prototype connecting independent Kerala artists with customers in the UAE.
 
 Live prototype: https://nool-flax.vercel.app/
