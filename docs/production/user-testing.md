@@ -10,7 +10,7 @@ Use the protected preview URL recorded in the latest test report. If Vercel asks
 
 | Area | Path on the preview | What to check |
 | --- | --- | --- |
-| Home | `/` | Navigation, images, collection links, mobile menu |
+| Home | `/` | Navigation, images, collection links, mobile bottom navigation |
 | Collection | `/shop` | Search, category filters, sorting, favourites |
 | Boutiques | `/boutiques` | Sample profiles and links to filtered collections |
 | Shopping bag | `/bag` | Variant selection, quantities, removal, reload persistence |
@@ -24,7 +24,7 @@ Use the protected preview URL recorded in the latest test report. If Vercel asks
 ## Test on your phone
 
 1. Open the preview in Chrome or Safari. Read the sample-collection notice.
-2. Open the menu, go to Collection, and close/reopen the menu. Confirm the page remains easy to scroll and no content goes sideways.
+2. Use the mobile bottom navigation: Home, Explore, Boutiques, You and Bag. Confirm the page remains easy to scroll and no content goes sideways.
 3. Search for a piece, select a category, change the price sort, and open a product. Use Back and check whether your collection state is preserved.
 4. Tap the heart on a product. Open Saved from the collection and confirm that the same product appears. Refresh and check that the saved selection remains.
 5. Open a product and tap Add before choosing a size. Expect a helpful size prompt. Choose a size, add it, and open Bag.

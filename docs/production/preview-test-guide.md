@@ -18,7 +18,7 @@ Use the deployment URL supplied in the release message. This guide separates wha
 | Staff workspace | `/admin` |
 | Saved request | `/request/<the returned request ID>` |
 
-Some routes may still be awaiting final integration. The deployment/readiness report records the actual route coverage verified for the delivered build.
+These route files are present in the integrated application. The deployment/readiness report records which routes were exercised on the exact delivered build.
 
 ### Login expectations
 
@@ -53,14 +53,17 @@ These tests are **blocked until the dedicated nonproduction service and test ide
 | --- | --- | --- |
 | Customer identity | Request an email code, test wrong/expired code, then sign in correctly | Errors are safe; correct identity appears; logout clears local session |
 | Staff identity | Sign in as invited staff; attempt workspace before MFA; complete MFA | Staff API and UI deny access until required verification completes |
+| Staff session expiry | Expire the registered 8h session and retry the workspace/direct RPC | A new email sign-in is required; an old MFA claim does not extend the staff session |
 | Uninvited account | Sign in with a normal customer and open staff URL/direct API | No staff data or mutation capability |
 | Customer isolation | Create requests using two test customers; attempt the other's ID | Each account sees only its own permitted request data |
 | Guest privacy | Create as guest and open the returned request on same browser, then another browser | Same-browser capability works; unrelated browser/reference alone fails |
 | Durable request | Submit a valid bag | A committed reference appears and remains available after refresh |
 | Ambiguous network failure | Interrupt the response after submission, retry and refresh as directed | No duplicate request; ownership/recovery remains available |
+| Guest-to-account retry | Lose a guest response, sign in in the same browser, then retry the same pending request | The saved guest request can be recovered with the existing guest capability; no second order is created |
 | Price change | Change a variant's server price after it was added to the bag | Customer sees a conflict/review step; old client total is not silently accepted |
 | Stock race | Confirm two requests competing for the last physical unit | Only one can reserve that unit; other request receives a clear conflict |
 | WhatsApp | Continue from a saved request | Correct business chat opens with reference; user still taps Send |
+| Destination mismatch | Configure different test WhatsApp numbers in the DB and application environment, then try a direct request POST | New request acceptance stays closed until the verified destination matches |
 | WhatsApp unavailable | Block the handoff or return without sending | Saved request remains; copy/retry works; no false sent/accepted state |
 | Quote and confirmation | Operator records delivery quote and verified customer acceptance | State transition and final quote are recorded; stock changes atomically |
 | Role removal | Remove staff membership while session remains open | Next protected operation is denied |

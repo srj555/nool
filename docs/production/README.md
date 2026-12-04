@@ -14,6 +14,7 @@ The user authorized implementation, deployment, browser review, testing, and fix
 | [Architecture decisions](decisions.md) | Current implementation choices and alternatives |
 | [Delivery backlog](backlog.md) | Testable work items with dependencies and completion evidence |
 | [Deployment and readiness report](deployment-readiness.md) | Environment facts, deployment record, known blockers, test and release evidence |
+| [Preview test guide](preview-test-guide.md) | Customer/staff routes and repeatable review steps |
 | [Prior preview audit](prior-preview-audit.md) | What can be reused from the recovered catalogue pilot |
 | [Integration architecture review](integration-review.md) | Concrete code/configuration observations and their release status |
 | [Independent architecture review](architecture-review-2026-12-04.md) | Earlier review and primary documentation references |

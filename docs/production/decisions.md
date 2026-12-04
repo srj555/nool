@@ -26,19 +26,21 @@ Use managed PostgreSQL/Auth/Storage, with Supabase the intended provider subject
 
 Server writes validate input and execute transactions through a single reviewed path. If Supabase row-level policies are used, tests must exercise them with realistic actor credentials. A privileged service key bypasses normal row-level protections; it cannot be treated as evidence that policies are protecting that request.
 
-Use the supported provider session integration consistently. Keep the authentication adapter separate from domain logic. No custom password storage and no staff role derived from user-editable metadata.
+The implementation uses Supabase email OTP and staff TOTP MFA through a server-mediated adapter. Managed access/refresh tokens are held in an AES-GCM encrypted HttpOnly cookie, with absolute application deadlines; the provider validates the access token before claims are used. Customer sessions expire after seven days. Staff RPCs additionally require active explicit membership, `aal2`, and an unexpired eight-hour session registered through a service-only helper after verified sign-in. No custom password storage and no staff role derived from user-editable metadata. Hosted verification of refresh, expiry, recovery and MFA remains required.
 
 ## ADR-004: Durable requests before WhatsApp handoff
 
 Commit the request and item snapshot before showing the WhatsApp action. The database acknowledgement means the request was saved; it does not mean a WhatsApp message was sent or the order confirmed.
 
+Commerce must be enabled both by the application environment and by the database setting that governs directly callable request RPCs. The database defaults to closed and enforces actor limits itself. Application request acceptance must verify that its destination equals the verified database WhatsApp number. Suspending all order acceptance requires closing the database gate as well as the application flag; a UI flag alone does not disable direct provider RPCs.
+
 Click-to-chat uses a verified NOOL merchant number. The message contains a reference and concise item summary, excluding access credentials and unnecessary personal data. Provide retry/copy recovery. A network retry with the same idempotency key returns the same request rather than creating another one.
 
 ## ADR-005: Operator confirmation controls stock
 
-Initial recommended policy: creating an unconfirmed request does not reserve stock. A permitted operator confirms availability and atomically reserves stock. Customer copy explains that requests are subject to confirmation. This policy needs business acceptance and implementation tests before launch.
+Implemented initial policy: creating an unconfirmed request does not reserve stock. A permitted operator confirms availability and atomically reserves stock. Cancellation releases reserved quantity without increasing physical stock; dispatch decreases both physical and reserved counts; delivery does not decrement again. Customer copy explains that requests are subject to confirmation. This policy needs business acceptance and hosted integration tests before launch.
 
-Inventory is tracked per variant and Dubai location. Made-to-order availability has separate lead times and supply rules. It is not represented as unlimited physical Dubai stock. Confirmation of competing requests must never oversell the last unit.
+Inventory is tracked per variant for one implicit Dubai location. Public availability is physical `stock_on_hand` minus `reserved_quantity`; staff adjustments cannot reduce physical count below reservations. Made-to-order availability has separate lead times and supply rules. It is not represented as unlimited physical Dubai stock. Confirmation of competing requests must never oversell the last unit.
 
 ## ADR-006: Existing repository and isolated migration
 
@@ -64,7 +66,7 @@ Select provider region after latency/data-processing review. [Supabase's inspect
 
 Public DTOs contain only approved display fields. Private supplier costs, margins, customer addresses, audit data, and staff records stay in explicitly private data models/projections. Public catalogue caching and private account/admin responses use different policies; authenticated responses must not be served from shared public cache.
 
-Uploaded media is validated, decoded, normalized, size-limited, and served from reviewed storage. Publishing requires photo permission evidence. Do not copy the prior sample images into a real catalogue by default.
+Current product APIs accept only URLs within the configured project’s public `catalogue` bucket; image upload itself is a provider-console prerequisite, not an implemented in-app upload service. Only approved publishable media belongs in that public bucket. Do not store private drafts there or claim that bucket URLs protect unpublished images. A future upload service needs validation, normalization, quotas, and recovery. Publishing requires photo permission evidence. Do not copy the prior sample images into a real catalogue by default.
 
 ## ADR-010: Observable and recoverable release
 

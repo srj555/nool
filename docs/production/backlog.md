@@ -17,12 +17,12 @@ Priority: P0 blocks live ordering; P1 is needed for normal operation; P2 is late
 | U02 | P0 | Exact variant selection, fulfilment mode and availability | F05, C01 | No invalid/unavailable choice shown as confirmed stock |
 | U03 | P1 | Bag quantities/removal/recovery and local non-sensitive state | U02 | Refresh, quantity bounds, removal/undo checks |
 | U04 | P0 | Keyboard, focus, reduced motion, form errors | U01–U03 | Manual accessibility checks and relevant automated scan |
-| A01 | P0 | Customer managed login/callback/logout | F02, F04 | Hosted provider happy/error/revocation tests |
+| A01 | P0 | Customer managed email-code login/session/logout | F02, F04 | Hosted provider happy/error/revocation tests |
 | A02 | P0 | Invite-only staff membership and required MFA | A01, F05 | Direct staff endpoint denied without role/MFA |
 | A03 | P0 | Own-request reads and guest access/claim design | A01, O01 | Cross-customer/guessing/expired-capability tests |
 | A04 | P1 | Account recovery and staff offboarding | A02 | Revoke user/role and confirm API denial |
 | C01 | P0 | Boutique/product/variant schema and admin editing | A02, F05 | Staff can create reviewed variants without public leaks |
-| C02 | P0 | Photography permission and safe uploads | C01 | Invalid media rejected; unpublished media unavailable |
+| C02 | P0 | Photography permission and controlled approved-media provisioning | C01 | Only permitted publishable assets enter the public catalogue bucket; URL boundary verified; private drafts kept outside that bucket |
 | C03 | P0 | Publication workflow and sample/live separation | C01–C02 | Only approved real records enter live catalogue |
 | C04 | P1 | CSV import dry run with row errors and batch audit | C01 | Duplicate/invalid variant data rejected before publish |
 | I01 | P0 | Variant-level Dubai quantities and movement ledger | C01 | Reconcile expected 50 physical units against variants |

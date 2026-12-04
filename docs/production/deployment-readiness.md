@@ -41,12 +41,23 @@ Backend code may be implemented conditionally while provider configuration is ab
 
 | Capability | Code | Hosted provider exercise |
 | --- | --- | --- |
-| Auth/session and staff access | Pending integration review | Blocked until dedicated provider configured |
-| Catalogue and inventory | Pending integration review | Blocked until migrations and approved data exist |
-| Durable order requests | Pending integration review | Blocked until persistence can be exercised |
-| WhatsApp destination | Configuration boundary planned | Blocked until merchant number verified |
+| Auth/session and staff access | Email OTP, server session, staff membership and TOTP endpoints/forms present; source reviewed | Blocked until dedicated provider configured |
+| Catalogue and inventory | Sample/live separation, catalogue/product RPCs and schema present; adjustments being integrated | Blocked until migrations and approved data exist |
+| Durable order requests | Server validation, snapshot/idempotency RPC, quote/confirmation/status code present; recovery fixes in progress | Blocked until persistence can be exercised |
+| WhatsApp destination | Verified-format configuration boundary and reference/message builder present | Blocked until merchant number verified |
+| Media upload | No in-app upload endpoint; approved media must be provisioned in provider console | Blocked pending real media/permissions/storage |
 
 The flag-only `/qa` helper uses real app routes in fixed-width iframes when commerce is disabled. It is not a handset emulator or evidence of physical-device behavior. Performance and availability figures remain targets unless a measured result is linked.
+
+## Provider setup required before identity/order acceptance
+
+1. Provision the dedicated project and select/approve its region; apply the reviewed migration in the isolated environment.
+2. Configure the exact project URL, public/secret key mode, strong session secret, application origin, and environment flags without committing secret values.
+3. Configure custom SMTP/sender-domain authentication and email templates containing the numeric OTP token expected by the login form. Test expired/wrong/replayed codes; a default magic-link email alone does not satisfy the numeric-code form.
+4. Provision each staff membership deliberately and enroll TOTP MFA. No shared password or automatic customer-to-staff promotion. Verify removal and session expiry against direct endpoints/RPCs.
+5. Create the approved public catalogue-media bucket and upload only publishable, permitted assets. Private draft media needs separate protected storage; no in-app upload service is claimed.
+6. Import actual boutiques/variants and reconcile available quantities to the physical/committed stock policy. Configure and verify the merchant WhatsApp number before enabling commerce.
+7. Run hosted-provider and recovery tests. Do not turn configuration presence into a claim that these tests passed.
 
 ## Automated test evidence
 
@@ -60,6 +71,7 @@ The flag-only `/qa` helper uses real app routes in fixed-width iframes when comm
 | Customer/staff policy isolation | Pending | Blocked pending configured provider | — |
 | Secret/dependency checks | Pending | Not run in this report | — |
 | Existing prototype regression | Pending | Not run in this report | — |
+| Static internal route targets | Read-only scan of literal component links against page routes | Passed: 14 page routes present; no unmatched literal internal link targets | Source inspection only; does not replace browser clicks |
 
 ## Browser and scenario evidence
 
@@ -81,6 +93,10 @@ The flag-only `/qa` helper uses real app routes in fixed-width iframes when comm
 | Keyboard/focus/reduced motion | Operable controls, visible focus, motion preference | Not run | — |
 | Real iOS/Android | Safe areas, keyboard, scroll, handoff verified | Not run | Physical-device evidence required |
 | Runtime console/network | No severe app errors; expected errors handled | Not run | — |
+
+## Independent review verification limits
+
+The architecture workstream inspected the current source and confirmed that literal internal links had matching page routes. Its read-only local HTTP attempt at 14:10 UTC could not reach the development server, so it recorded no HTTP passes. The lead’s build, automated-test, and hosted-browser evidence must be added separately. This unreachable development listener was not classified as an application defect.
 
 ## Defects and corrections
 

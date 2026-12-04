@@ -3,12 +3,17 @@ import { NextRequest, NextResponse } from "next/server";
 export function proxy(request: NextRequest) {
   const nonce = crypto.randomUUID().replaceAll("-", "");
   const development = process.env.NODE_ENV !== "production";
-  const qaFrames = process.env.NOOL_QA_HARNESS === "true" && process.env.NOOL_COMMERCE_ENABLED !== "true";
+  const qaFrames =
+    process.env.NOOL_QA_HARNESS === "true" &&
+    process.env.NOOL_COMMERCE_ENABLED !== "true";
   let mediaOrigin = "";
   try {
     const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "");
-    if (url.protocol === "https:" && url.hostname.endsWith(".supabase.co")) mediaOrigin = url.origin;
-  } catch { /* No external media source until a project is configured. */ }
+    if (url.protocol === "https:" && url.hostname.endsWith(".supabase.co"))
+      mediaOrigin = url.origin;
+  } catch {
+    /* No external media source until a project is configured. */
+  }
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
@@ -30,12 +35,21 @@ export function proxy(request: NextRequest) {
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("X-Frame-Options", qaFrames ? "SAMEORIGIN" : "DENY");
   response.headers.set("Referrer-Policy", "no-referrer");
-  response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
-  if (!development) response.headers.set("Strict-Transport-Security", "max-age=31536000");
-  if (process.env.NOOL_COMMERCE_ENABLED !== "true" || /^\/(admin|account|login|request|api)(\/|$)/.test(request.nextUrl.pathname)) {
+  response.headers.set(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=(), payment=()",
+  );
+  if (!development)
+    response.headers.set("Strict-Transport-Security", "max-age=31536000");
+  if (
+    process.env.NOOL_COMMERCE_ENABLED !== "true" ||
+    /^\/(admin|account|login|request|api)(\/|$)/.test(request.nextUrl.pathname)
+  ) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
   }
-  if (/^\/(admin|account|login|request|api)(\/|$)/.test(request.nextUrl.pathname)) {
+  if (
+    /^\/(admin|account|login|request|api)(\/|$)/.test(request.nextUrl.pathname)
+  ) {
     response.headers.set("Cache-Control", "private, no-store");
   }
   return response;

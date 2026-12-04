@@ -45,40 +45,40 @@ Preserve the compact 56px NOOL header, accessible dialogs, visible focus, indepe
 5. The customer must send the message in WhatsApp. The application cannot claim message delivery from a click-to-chat link.
 6. Staff reconciles the reference in admin, verifies supply, and records confirmation or rejection.
 
-The target merchant number is a verified server configuration value. The prototype's generic share composer is not an ordering endpoint. Automation through the WhatsApp Business Platform is a later integration with its own consent, webhook, retry, and policy requirements.
+The target merchant number is held in both server configuration and the private database commerce setting; acceptance must require the verified values to match. The prototype's generic share composer is not an ordering endpoint. Automation through the WhatsApp Business Platform is a later integration with its own consent, webhook, retry, and policy requirements.
 
 ## 3. Customer and staff identity
 
 | Actor | Allowed access | Required safeguards |
 | --- | --- | --- |
 | Anonymous shopper | Published catalogue; limited guest request submission | Server validation, abuse limits, no order lookup by reference alone |
-| Customer | Own profile and requests/orders | Verified identity, ownership checks, no access to costs or other customers |
+| Customer | Verified identity and own requests/orders | Ownership checks, no access to costs or other customers |
 | Catalogue staff | Assigned catalogue tasks | Explicit staff membership, MFA, audit, minimal permission |
 | Order operator | Necessary request details, confirmation and fulfilment tasks | MFA, limited customer data, audited state transitions |
-| Owner | Staff administration and business settings | MFA, recent reauthentication for sensitive changes, recovery procedure |
+| Owner | Operator/catalogue actions; controlled provider setup for staff and business settings | MFA, controlled provisioning, recovery procedure |
 
-Use managed authentication. Do not implement password storage or invent a home-grown session format. Public customer registration never grants a staff role. A route redirect is a user-experience feature; server operations and database policies enforce access independently.
+Use managed authentication with emailed numeric codes; there are no shared staff passwords. Invited staff must also verify an authenticator code. The application wraps managed-provider tokens in an encrypted server cookie; it does not implement password storage or issue its own identity tokens. That envelope requires expiry, refresh, revocation, size-limit, and rotation review. Public customer registration never grants a staff role. A route redirect is a user-experience feature; server operations and database policies enforce access independently.
 
-Select the exact supported auth integration during implementation. If the chosen provider browser SDK needs readable tokens, do not simultaneously claim all its auth cookies are HttpOnly. A server-managed admin session must have an internally consistent cookie, refresh, revocation, and CSRF design.
+The current integration keeps provider access/refresh tokens behind server-mediated endpoints. Customer sessions have an absolute seven-day application deadline; staff access additionally requires a server-registered provider session with an eight-hour deadline and `aal2` verification at the database boundary. Real provider refresh, MFA, revocation, and recovery remain acceptance tests. Staff provisioning and settings changes are controlled provider-console tasks, not an implemented in-app user-management screen.
 
-Guest requests require a separate retrieval design: an authenticated customer ownership link or a high-entropy, expiring capability exchanged for a protected session. A human-readable reference is not an access credential. Guest-to-account claiming requires proof of ownership, not a matching user-entered email alone.
+Guest requests use a random capability in an encrypted HttpOnly cookie, acknowledged before the first order write, with a 30-day deadline. Only its hash is stored against the request. A human-readable reference is not an access credential. The same browser may recover its guest request after sign-in using that capability; the current implementation does not automatically attach a guest request to an account based on matching email.
 
 ## 4. Staff operations
 
-Admin provides a clear **Orders**, **Catalogue**, **Inventory**, **Boutiques**, and **Settings** navigation. Initial daily workflow:
+The implemented workspace groups **Overview**, **Requests & orders**, and **The collection**, including boutique onboarding and product drafts/publication. A secured inventory-adjustment API exists; a dedicated inventory editor, full product editor, staff administration, and business-settings screens remain backlog items. Initial daily workflow:
 
 1. Review new order requests and unconfirmed WhatsApp handoffs.
 2. Match the received WhatsApp reference, verify variant availability and delivery expectations.
 3. Accept or reject using an enforced state transition; record the operator and reason.
-4. Reserve/decrement stock according to the chosen stock policy, within a database transaction.
-5. Record agreed payment status separately from fulfilment status.
+4. Reserve stock on confirmation and decrement physical stock on dispatch, within database transactions.
+5. Verify any externally agreed payment through the operating process. The website records that it collected no payment; it has no payment capture or paid-status editor in this release.
 6. Mark fulfilment, dispatch/delivery, cancellation, and release of unused reservations.
 
 Product publication requires complete public information, exact variants, approved retail price, applicable delivery lead time, and photography permission evidence. Wholesale costs and margin calculations stay in staff-only data projections. Do not expose them merely because they sit in a product record.
 
 ### Stock policy
 
-An unconfirmed request is not automatically a sale. Choose and record one reservation rule before launch. Recommended initial rule: requests do not reserve stock; operator confirmation atomically reserves available stock and explicitly communicates the confirmed quantity. This avoids abandoned WhatsApp handoffs silently holding scarce stock. The storefront must clearly say requests are subject to confirmation.
+An unconfirmed request is not automatically a sale. The implemented rule is that requests do not reserve stock; operator confirmation atomically reserves available stock and explicitly communicates the confirmed quantity. Cancellation releases reservations, while dispatch reduces both physical and reserved counts. Public availability is physical minus reserved quantity. This avoids abandoned WhatsApp handoffs silently holding scarce stock. The business owner must accept the policy before launch, and the storefront must clearly say requests are subject to confirmation.
 
 If short automated holds are introduced, add expiry, transactional creation/release, rate limits, and a bounded cleanup process. Test competing confirmations of the last unit. No implementation may decrement stock with a client-side calculation or a read-then-write sequence without concurrency control.
 
@@ -89,7 +89,7 @@ If short automated holds are introduced, add expiry, transactional creation/rele
 | Boutique | Stable ID, display details, agreement/publication state, internal contacts separated |
 | Product | Style identity, public content, category, publication state, media metadata |
 | Variant | SKU, size, colour, product ID, fulfilment mode; unique normalized identity |
-| Inventory | Dubai location, on-hand/reserved quantities, auditable movement/adjustment records |
+| Inventory | One implicit Dubai location initially; physical/reserved quantities and auditable movement/adjustment records |
 | Pricing | Retail amount/currency, private wholesale cost, explicit rounding; snapshots on request |
 | Media | Object key, alt text, permission evidence/status, publication eligibility |
 | Request/order | Internal ID, public reference, actor/guest ownership, current state, time and policy version |
@@ -99,7 +99,7 @@ If short automated holds are introduced, add expiry, transactional creation/rele
 
 Use integer currency minor units. Store timestamps in UTC and present operating dates in Asia/Dubai. Retain the original INR supplier amount and captured conversion assumption when needed, without confusing supplier cost with customer AED price.
 
-Keep catalogue reads cacheable only when public. Customer/admin/auth responses must not enter shared public caches. Keep secrets and privileged adapters out of client bundles. Public endpoints reject invalid quantities, oversized bodies, unknown fields where appropriate, stale IDs, and unauthorized operations with safe errors.
+Keep catalogue reads cacheable only when public. Customer/admin/auth responses must not enter shared public caches. Keep secrets and privileged adapters out of client bundles. Public endpoints reject invalid quantities, oversized bodies, unknown fields where appropriate, stale IDs, and unauthorized operations with safe errors. The same security-critical ordering, staff-session and abuse policies must hold for directly callable database RPCs; hiding their application routes is insufficient.
 
 ## 6. Repository and deployment design
 
