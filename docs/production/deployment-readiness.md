@@ -1,151 +1,85 @@
-# NOOL deployment and readiness report
+# NOOL deployment readiness
 
-Report started: 4 December 2026 · Status: implementation in progress
+Updated: 4 December 2026, Dubai time.
 
-## Release conclusion
+## Release decision
 
-**Commercial order acceptance is not yet cleared.** At report creation, live database/auth/storage configuration had not been verified. The deployment and test tables below must be updated with actual evidence. A working frontend preview may be delivered for review while real ordering/admin mutations remain closed.
+**Protected preview available for review. Commercial launch is not cleared.** The source is implemented and reviewed, local automated checks pass, and hosted visual QA has exercised the sample shopping and access-gate flows. Real authentication, order persistence, merchant messaging, inventory and recovery still require a configured provider and business acceptance.
 
-This report distinguishes code implementation, local verification, hosted preview verification, and live-provider verification. Do not replace “blocked” with “pass” when a test was only mocked or inspected.
+The authoritative scenario evidence and exact deployed revision are in [test-report-2026-12-04.md](test-report-2026-12-04.md). The [testing guide](user-testing.md) explains what the user can test now and which checks become possible after setup.
 
-## Implementation identity
+## Delivered structure and access
 
-| Field | Recorded value |
+| Area | Delivered location / route |
 | --- | --- |
-| Repository | `srj555/nool` |
-| Implementation branch at report creation | `production/architecture-plan-2026-12-04` |
-| Application root | `apps/web` |
-| Framework selected by root | Next.js 16.5.0 and React 19.3.1; versions observed in application package manifest |
-| Source commit tested | Pending final integration |
-| Hosted deployment ID | Pending |
-| Hosted deployment URL | Pending |
-| Production alias/cutover | Pending; must record explicit observed state |
-| Database/auth/storage project | Not verified at report creation |
-| Merchant WhatsApp destination | Not verified at report creation |
-| Actual launch catalogue | Not verified at report creation |
+| Source | `srj555/nool`, branch `production/architecture-plan-2026-12-04`, draft PR #1 |
+| Application | `apps/web`; Next.js/TypeScript, Node 24.x |
+| Customer | `/`, `/shop`, `/boutiques`, `/product/[slug]`, `/bag`, `/login`, `/account`, `/request/[id]` |
+| Staff | `/admin/login`, `/admin`; invited email OTP plus TOTP, no shared password |
+| Server | `apps/web/src/lib/server`, `apps/web/src/app/api` |
+| Database | `supabase/migrations/202612040001_commerce_foundation.sql` |
+| Provider activation | [supabase/README.md](../../supabase/README.md), `apps/web/.env.example` |
+| Verification | `apps/web/tests`, `.github/workflows/nool-quality.yml`, this report and the scenario report |
+| Review | [integration-review.md](integration-review.md), [architecture decisions](decisions.md) |
 
-## Environment observations
+The original static prototype remains at the repository root. The Vercel project retains its original root defaults while this PR is a draft. The reviewed Next preview was explicitly deployed with root `apps/web`, framework `nextjs`, Node `24.x`, and region `bom1`. Use the exact immutable deployment URL in the test report; an automatic root build or unrelated branch alias is not evidence that the new app was deployed. Production cutover must deliberately update project defaults and verify the resulting production deployment.
 
-| Environment | App state | Backend state | Data mode | Verified by |
-| --- | --- | --- | --- | --- |
-| Local | Root reports dev server on port 3000; integration underway | Pending | Synthetic only until configured | Server launch is not functional-test evidence |
-| Hosted preview | Pending deployment | Pending | Closed or explicitly synthetic | Pending |
-| Staging provider | Not verified | Not verified | Synthetic | Pending |
-| Production | Not cleared | Not verified | No new live-order claim | Pending |
+## Verification summary
 
-Record provider resource identifiers and configuration-key names only. Never include secret values, customer personal data, privileged links, or database connection credentials.
-
-## Provider boundary status
-
-Backend code may be implemented conditionally while provider configuration is absent. Track these separately:
-
-| Capability | Code | Hosted provider exercise |
+| Layer | Result | What it establishes |
 | --- | --- | --- |
-| Auth/session and staff access | Email OTP, server session, staff membership and TOTP endpoints/forms present; source reviewed | Blocked until dedicated provider configured |
-| Catalogue and inventory | Sample/live separation, catalogue/product RPCs and schema present; adjustments being integrated | Blocked until migrations and approved data exist |
-| Durable order requests | Server validation, snapshot/idempotency RPC, quote/confirmation/status code present; recovery fixes in progress | Blocked until persistence can be exercised |
-| WhatsApp destination | Verified-format configuration boundary and reference/message builder present | Blocked until merchant number verified |
-| Media upload | No in-app upload endpoint; approved media must be provisioned in provider console | Blocked pending real media/permissions/storage |
+| Typecheck and optimized build | PASS | All current app routes compile |
+| Automated tests | 24 PASS, 0 FAIL | Domain/API behavior and actual migration behavior in local PGlite with synthetic identity claims |
+| Dependency audit | PASS at audit time | No known production-package vulnerabilities reported; not a security certification |
+| GitHub CI | PASS on reviewed revisions | Clean dependency installation, typecheck, tests, audit and production build |
+| Architecture review | Closed-preview accepted | AR01–AR20 resolved in source; independent AI source review, not a penetration test |
+| Hosted browser | Sample storefront, bag, state persistence and setup gates exercised | Actual rendered/interactive preview behavior; see scenario-specific results |
+| Hosted provider | BLOCKED | No configured Supabase/auth/SMTP integration has been exercised |
+| Public production promotion | NOT PERFORMED | Existing prototype URL has not been replaced with live commerce |
 
-The flag-only `/qa` helper uses real app routes in fixed-width iframes when commerce is disabled. It is not a handset emulator or evidence of physical-device behavior. Performance and availability figures remain targets unless a measured result is linked.
+A controlled-width `/qa` frame tests the actual responsive application. It is available only in the branch-scoped QA preview when commerce is disabled. It is not a physical device emulator. Real device, keyboard, app handoff and performance tests remain separate.
 
-## Provider setup required before identity/order acceptance
+## Launch gates
 
-1. Provision the dedicated project and select/approve its region; apply the reviewed migration in the isolated environment.
-2. Configure the exact project URL, public/secret key mode, strong session secret, application origin, and environment flags without committing secret values.
-3. Configure custom SMTP/sender-domain authentication and email templates containing the numeric OTP token expected by the login form. Test expired/wrong/replayed codes; a default magic-link email alone does not satisfy the numeric-code form.
-4. Provision each staff membership deliberately and enroll TOTP MFA. No shared password or automatic customer-to-staff promotion. Verify removal and session expiry against direct endpoints/RPCs.
-5. Create the approved public catalogue-media bucket and upload only publishable, permitted assets. Private draft media needs separate protected storage; no in-app upload service is claimed.
-6. Import actual boutiques/variants and reconcile available quantities to the physical/committed stock policy. Configure and verify the merchant WhatsApp number before enabling commerce.
-7. Run hosted-provider and recovery tests. Do not turn configuration presence into a claim that these tests passed.
-
-## Automated test evidence
-
-| Area | Command/suite | Result | Environment and evidence |
-| --- | --- | --- | --- |
-| Dependency installation | Pending | Not run in this report | — |
-| Type/build validation | Pending | Not run in this report | — |
-| Domain rules and money | Pending | Not run in this report | — |
-| Order validation/idempotency | Pending | Not run in this report | — |
-| Stock concurrency | Pending | Blocked pending implementation/provider | — |
-| Customer/staff policy isolation | Pending | Blocked pending configured provider | — |
-| Secret/dependency checks | Pending | Not run in this report | — |
-| Existing prototype regression | Pending | Not run in this report | — |
-| Static internal route targets | Read-only scan of literal component links against page routes | Passed: 14 page routes present; no unmatched literal internal link targets | Source inspection only; does not replace browser clicks |
-
-## Browser and scenario evidence
-
-| Scenario | Required outcome | Result | Evidence/defect |
-| --- | --- | --- | --- |
-| Home/catalogue at 320px | Readable, no horizontal overflow, usable navigation | Not run | — |
-| Product and bag at 390px | Variant and primary actions usable; totals clear | Not run | — |
-| Tablet/desktop | Content uses space coherently; no phone-only clipping | Not run | — |
-| Search/filter/deep link/back | State and route remain coherent | Not run | — |
-| Empty/invalid request | Actionable errors and focus placement | Not run | — |
-| Auth unconfigured | Clear unavailable state; no fabricated session | Not run | — |
-| Admin unauthorized | Data/actions denied on page and direct endpoint | Not run | — |
-| Request unconfigured | No fabricated persisted order or sent message | Not run | — |
-| Valid request | Commit acknowledged, reference retained | Blocked pending live backend | — |
-| Duplicate/retry request | Same acknowledged request; no duplicate | Blocked pending live backend | — |
-| Last-unit competing confirmations | At most one accepted reservation | Blocked pending live backend | — |
-| WhatsApp continuation | Correct destination; send remains user's action | Blocked pending verified number | — |
-| WhatsApp unavailable/return | Copy/retry works; saved request retained | Pending | — |
-| Keyboard/focus/reduced motion | Operable controls, visible focus, motion preference | Not run | — |
-| Real iOS/Android | Safe areas, keyboard, scroll, handoff verified | Not run | Physical-device evidence required |
-| Runtime console/network | No severe app errors; expected errors handled | Not run | — |
-
-## Independent review verification limits
-
-The architecture workstream inspected the current source and confirmed that literal internal links had matching page routes. Its read-only local HTTP attempt at 14:10 UTC could not reach the development server, so it recorded no HTTP passes. The lead’s build, automated-test, and hosted-browser evidence must be added separately. This unreachable development listener was not classified as an application defect.
-
-## Defects and corrections
-
-| ID | Severity | Observed issue | Fix | Retest | Status |
-| --- | --- | --- | --- | --- | --- |
-| — | — | No findings recorded yet | — | — | Pending QA |
-
-## Deployment procedure
-
-1. Record the exact commit, lockfile, environment and selected deployment target.
-2. Verify commercial plan, deployment protection, domains, callback URLs, secrets separation, and function/database region choices.
-3. Run required checks and stage database changes in the isolated nonproduction provider.
-4. Run hosted integration and browser acceptance with synthetic data. Resolve blocking defects.
-5. Verify backups and compatible migrations before production change. Keep an exact rollback deployment recorded.
-6. Build a staged production-configured artifact; do not assume a preview build has production configuration.
-7. Smoke-check catalogue, auth, authorized admin, saved request and operational observability without sending unsolicited messages or creating misleading sales records.
-8. Promote only when launch gates pass, then record observed alias/deployment state and monitor failures.
-
-## Rollback and incident runbook
-
-For a broken application release, route traffic back to the recorded compatible deployment. Stop accepting new requests if persistence or stock integrity is uncertain; preserve the already saved records for reconciliation. Do not drop schemas or delete inventory/media to roll back UI code.
-
-For a data/security incident, restrict affected capabilities, revoke compromised access, preserve audit evidence, and restore/reconcile using the documented recovery process. Database and media restoration are separate operations. Restoration must be rehearsed before it is described as reliable.
-
-| Recovery evidence | Status |
+| Gate | Status / required evidence |
 | --- | --- |
-| Known-good deployment ID and commit | Pending |
-| Application rollback rehearsal | Pending |
-| Database restore rehearsal and recovery window | Pending |
-| Catalogue media restore rehearsal | Pending |
-| Operational owner and escalation path | Pending |
+| Dedicated staging and production backend | BLOCKED: provision in the owner's account; record region and processor/hosting choices |
+| Real migration and provider key mode | BLOCKED: apply once in an isolated project, verify permissions/RPC behavior on actual provider |
+| Customer email OTP | BLOCKED: SMTP, authenticated sender and numeric-code template; test wrong/expired/replayed codes and recovery |
+| Staff identity and MFA | BLOCKED: first owner email/user ID, deliberate membership, actual TOTP enrolment, expiry and revocation tests |
+| Merchant WhatsApp | BLOCKED: real business number; match DB and environment; send and confirm receipt on physical merchant device |
+| Actual catalogue and stock | BLOCKED: approved partners and SKUs, photography rights, physical count; target is three boutiques and at least 50 sellable dresses, not 50 styles |
+| Customer privacy / ownership | Local negative tests pass; live cross-account/guest recovery and cookie behavior still required |
+| Final-item concurrency | Local transaction invariants pass; simultaneous separate-connection hosted test still required |
+| Media | Approved images uploaded manually; no in-app upload/processing pipeline. Public derivatives and private originals must be separated |
+| Backup / recovery | BLOCKED: database restoration and object-storage restoration rehearsed separately |
+| Operations | BLOCKED: alert routing, support ownership, cancellation/fulfilment/reconciliation procedures, incident drills |
+| Business/policies | BLOCKED: legal/business identity, delivery/returns terms, privacy/retention and invoice requirements accepted by business owner |
+| Physical Android / iPhone | NOT RUN: safe areas, keyboard, scrolling, accessibility and WhatsApp handoff |
+| Load / performance / independent security testing | NOT RUN: no measured uptime/latency or security-certification claim |
 
-## Launch gate register
+## Enablement procedure
 
-| Gate | Status | Release consequence |
-| --- | --- | --- |
-| Real provider database/auth/storage configured | Blocked/unverified | No real account/admin/order claims |
-| Verified NOOL WhatsApp number | Blocked/unverified | No actual merchant routing |
-| Three boutiques and real variant inventory approved | Blocked/unverified | No launch-stock claim |
-| Media rights and publication validation | Blocked/unverified | No real catalogue publication |
-| Staff MFA and direct authorization tests | Blocked/unverified | No live staff console access |
-| Server pricing, idempotency and stock concurrency | Blocked/unverified | No commercial order acceptance |
-| Customer privacy/ownership and guest retrieval | Blocked/unverified | No personal-data order history |
-| Hosted QA, real device and failure-path checks | Pending | No completed all-scenarios claim |
-| Backups, media recovery, rollback and monitoring | Pending | No operational readiness claim |
-| Business identity, delivery, returns, privacy and retention | Business input required | No commercial launch clearance |
+1. Complete the provider setup in [supabase/README.md](../../supabase/README.md) using separate staging and production resources. Store real credentials only in the appropriate encrypted provider environment.
+2. Create and verify the owner identity, add its protected staff membership, and test email OTP plus authenticator access. No public customer signup can assign a staff role.
+3. Upload approved derivatives to the `catalogue` bucket, keep private materials elsewhere, create approved boutiques/products and reconcile physical/reserved counts.
+4. Verify the merchant business number. The application environment and private database commerce settings both default closed; both must agree before enabling ordering. The server suppresses WhatsApp links when the destinations disagree.
+5. Run real-provider acceptance, interrupted-response recovery, separate-connection inventory competition, physical WhatsApp receipt, restore and rollback exercises.
+6. Configure the actual production domain/origin, hosting defaults and approved commercial plans; build a production-configured deployment. Record its commit, migration version and rollback target.
+7. Promote only after evidence clears the launch gates, smoke-test the resulting alias, and monitor errors and reconciliation.
 
-## Final signoff record
+## Rollback and incident procedure
 
-To be completed after integration: source commit; deployment URL/ID; test totals and failures; architecture/security/commerce review dispositions; unresolved risks; approved business configuration; named operational owner; final launch/closed-preview decision.
+Route traffic back to a recorded compatible deployment for an application regression. Do not drop tables, delete inventory or erase order history to roll back UI code. If persistence or inventory integrity is uncertain, stop new requests and preserve saved records for reconciliation.
 
-AI review results must be labelled as such. This record is not an external security certification, an independent penetration-test report, or a guarantee of complete security.
+To suspend all request acceptance, close the **private database commerce gate** as well as the application environment flag. Environment-only closure does not disable direct authenticated provider RPC calls. For an access incident, revoke affected memberships/sessions, preserve audit evidence and follow the provider recovery procedure.
+
+| Operational evidence | Status |
+| --- | --- |
+| Immutable preview revision / deployment | Recorded in the test report |
+| Production-compatible rollback target and rehearsal | Pending before production promotion |
+| Database restore / recovery window | Not exercised |
+| Media restore | Not exercised |
+| Named operational owner / escalation route | Business input required |
+
+This is an engineering readiness record. It is not an external security certification, legal approval, or a guarantee of complete security.

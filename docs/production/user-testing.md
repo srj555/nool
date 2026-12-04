@@ -6,6 +6,8 @@ This preview is a production-build foundation, with an explicitly labelled sampl
 
 ## Access
 
+**Latest tested preview:** [Open NOOL](https://nool-eh1uccqc7-tara-1d42.vercel.app/). Application revision `73dc720`.
+
 Use the protected preview URL recorded in the latest test report. If Vercel asks you to sign in, use the account that owns the NOOL project. The existing `https://nool-flax.vercel.app/` address is the earlier static prototype until a verified production promotion is recorded.
 
 | Area | Path on the preview | What to check |

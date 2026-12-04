@@ -35,3 +35,9 @@ The existing static prototype remains reference material during implementation. 
 - **Blocked:** a required dependency or verification is absent. A mocked or closed state does not resolve a live-provider blocker.
 
 At documentation creation, no live database configuration had been verified. Check the readiness report for the latest observed state. Never imply that a successful frontend deployment demonstrates successful backend provisioning.
+
+## Delivered preview evidence
+
+- [Latest deployment and completed scenario report](test-report-2026-12-04.md)
+- [User testing guide with current preview link](user-testing.md)
+- [Provider activation instructions](../../supabase/README.md)
