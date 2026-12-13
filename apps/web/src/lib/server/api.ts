@@ -1,6 +1,12 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import type {
+  ActivityEvent,
   AdminDashboard,
+  AdminInsights,
+  AdminInventory,
+  CommerceSettings,
+  StaffMember,
   Catalogue,
   Product,
   PublicConfig,
@@ -26,6 +32,7 @@ import {
   guestHash,
   requireStaff,
   sessionView,
+  demoSignIn,
   storeTokens,
 } from "./session";
 import { limit, requestIp } from "./rate-limit";
@@ -65,11 +72,16 @@ export async function publicConfig(): Promise<PublicConfig> {
     mode: orderingEnabled ? "live" : "preview",
     catalogueSource: env.configured ? "database" : "sample",
     orderingEnabled,
-    authEnabled: ready,
+    authEnabled: ready && !env.demo,
     staffAuthEnabled: ready,
     businessWhatsappConfigured: env.whatsappConfigured,
     currency: "AED",
-    messages: orderingEnabled
+    demo: env.demo,
+    messages: env.demo
+      ? [
+          "Demo store with practice data. Nothing you send here is a real order.",
+        ]
+      : orderingEnabled
       ? []
       : [
           "We are preparing the first collection. Ordering is not open yet.",
@@ -201,10 +213,22 @@ function validateProduct(input: Record<string, unknown>, partial = false) {
         "INVALID_INPUT",
         "Use at most eight product images.",
       );
-    const allowedOrigin = new URL(requireEnvironment().url).origin;
+    const env = requireEnvironment();
     clean.images = input.images.map((raw) => {
       const image = object(raw);
-      const url = new URL(text(image.url, "image URL", 1, 1500));
+      const value = text(image.url, "image URL", 1, 1500);
+      if (env.demo) {
+        // The demo has no media storage; it reuses the bundled catalogue photographs.
+        if (!/^\/img\/[a-f0-9]{32}\.jpg$/.test(value))
+          throw new AppError(
+            400,
+            "INVALID_IMAGE",
+            "In the demo, choose one of the existing catalogue photographs.",
+          );
+        return { url: value, alt: text(image.alt, "image description", 1, 250) };
+      }
+      const allowedOrigin = new URL(env.url).origin;
+      const url = new URL(value);
       if (
         url.origin !== allowedOrigin ||
         !url.pathname.startsWith("/storage/v1/object/public/catalogue/")
@@ -291,9 +315,39 @@ async function dispatch(ctx: RequestContext): Promise<unknown> {
       ),
     };
   }
+  if (method === "GET" && path.startsWith("admin/")) {
+    const reads: Record<string, [StaffRole[], string]> = {
+      "admin/inventory": [["owner", "catalogue", "operations"], "nool_admin_inventory"],
+      "admin/staff": [["owner"], "nool_admin_staff"],
+      "admin/settings": [["owner", "operations", "catalogue"], "nool_admin_settings"],
+      "admin/insights": [["owner", "operations", "catalogue"], "nool_admin_insights"],
+    };
+    const read = reads[path];
+    if (read) {
+      const actor = await requireStaff(ctx, read[0]);
+      return rpc<AdminInventory | StaffMember[] | CommerceSettings | AdminInsights>(
+        read[1],
+        {},
+        { token: actor.token },
+      );
+    }
+    const activity = path.match(/^admin\/activity(?:\/([^/]+))?$/);
+    if (activity) {
+      const actor = await requireStaff(ctx);
+      return rpc<ActivityEvent[]>(
+        "nool_admin_activity",
+        { p_entity_id: activity[1] ? uuid(activity[1]) : null },
+        { token: actor.token },
+      );
+    }
+  }
   if (!["POST", "PATCH"].includes(method))
     throw new AppError(404, "NOT_FOUND", "This service is not available.");
   requireEnvironment();
+  if (method === "POST" && path === "admin/media") {
+    assertSameOrigin(request, "image/");
+    return uploadMedia(ctx);
+  }
   assertSameOrigin(request);
   const body = object(await readJson(request));
   if (method === "POST" && path === "auth/otp") {
@@ -370,6 +424,7 @@ async function dispatch(ctx: RequestContext): Promise<unknown> {
     } finally {
       ctx.setCookie("nool-session", "", 0);
       ctx.setCookie("nool-signin", "", 0);
+      ctx.setCookie("nool-demo", "", 0);
     }
     return { signedOut: true, remoteRevoked };
   }
@@ -619,7 +674,212 @@ async function dispatch(ctx: RequestContext): Promise<unknown> {
       { token: actor.token },
     );
   }
+  if (method === "POST" && path === "demo/sign-in") {
+    const role = text(body.role, "role", 3, 20);
+    if (!["owner", "operations", "catalogue"].includes(role))
+      throw new AppError(400, "INVALID_INPUT", "Choose a demo role.");
+    demoSignIn(ctx, role as StaffRole);
+    return sessionView(ctx);
+  }
+  const openedRoute = path.match(/^requests\/([^/]+)\/whatsapp-opened$/);
+  if (method === "POST" && openedRoute) {
+    // A funnel signal only: it records a tap, not a sent message.
+    const id = uuid(openedRoute[1]);
+    const actor = await currentActor(ctx);
+    if (actor)
+      return {
+        recorded: await rpc<boolean>(
+          "nool_mark_whatsapp_opened",
+          { p_id: id },
+          { token: actor.token },
+        ),
+      };
+    const hash = guestHash(ctx);
+    if (!hash) return { recorded: false };
+    return {
+      recorded: await rpc<boolean>(
+        "nool_mark_whatsapp_opened",
+        { p_id: id, p_guest_hash: hash },
+        { privileged: true },
+      ),
+    };
+  }
+  const boutiqueRoute = path.match(/^admin\/boutiques\/([^/]+)$/);
+  if (method === "PATCH" && boutiqueRoute) {
+    const actor = await requireStaff(ctx, ["owner", "catalogue"]);
+    const input: Record<string, unknown> = {};
+    for (const [key, min, max] of [
+      ["name", 1, 150],
+      ["town", 1, 100],
+      ["description", 1, 1500],
+      ["contactName", 0, 150],
+    ] as const)
+      if (body[key] !== undefined) input[key] = text(body[key], key, min, max);
+    for (const key of ["active", "sellerAgreementConfirmed"] as const)
+      if (body[key] !== undefined) {
+        if (typeof body[key] !== "boolean")
+          throw new AppError(400, "INVALID_INPUT", "Please check the boutique status.");
+        input[key] = body[key];
+      }
+    return rpc(
+      "nool_admin_update_boutique",
+      { p_id: uuid(boutiqueRoute[1]), p_input: input },
+      { token: actor.token },
+    );
+  }
+  const saveVariant = path.match(/^admin\/products\/([^/]+)\/variants(?:\/([^/]+))?$/);
+  if (method === "POST" && saveVariant) {
+    const actor = await requireStaff(ctx, ["owner", "catalogue"]);
+    const mode = body.fulfilmentMode;
+    if (mode !== "dubai_stock" && mode !== "made_to_order")
+      throw new AppError(400, "INVALID_INPUT", "Choose a fulfilment mode.");
+    const creating = !saveVariant[2];
+    const input: Record<string, unknown> = { fulfilmentMode: mode };
+    if (creating || body.sku !== undefined) input.sku = text(body.sku, "SKU", 2, 80);
+    if (creating || body.size !== undefined) input.size = text(body.size, "size", 1, 30);
+    if (creating || body.color !== undefined) input.color = text(body.color, "colour", 1, 80);
+    if (creating || body.priceMinor !== undefined)
+      input.priceMinor = integer(body.priceMinor, "price", 1, 10000000);
+    if (creating) input.quantity = integer(body.quantity ?? 0, "quantity", 0, 100000);
+    if (mode === "made_to_order") {
+      input.leadTimeMinDays = integer(body.leadTimeMinDays, "minimum lead time", 1, 365);
+      input.leadTimeMaxDays = integer(
+        body.leadTimeMaxDays,
+        "maximum lead time",
+        input.leadTimeMinDays as number,
+        365,
+      );
+    }
+    if (body.active !== undefined) {
+      if (typeof body.active !== "boolean")
+        throw new AppError(400, "INVALID_INPUT", "Please check the variant status.");
+      input.active = body.active;
+    }
+    return rpc(
+      "nool_admin_save_variant",
+      {
+        p_product_id: uuid(saveVariant[1]),
+        p_variant_id: saveVariant[2] ? uuid(saveVariant[2]) : null,
+        p_input: input,
+        p_reason: text(body.reason ?? (creating ? "New variant" : "Variant edited"), "reason", 3, 500),
+      },
+      { token: actor.token },
+    );
+  }
+  const costRoute = path.match(/^admin\/variants\/([^/]+)\/cost$/);
+  if (method === "POST" && costRoute) {
+    const actor = await requireStaff(ctx, ["owner"]);
+    const currency = body.currency === "AED" ? "AED" : body.currency === "INR" ? "INR" : null;
+    if (!currency) throw new AppError(400, "INVALID_INPUT", "Choose INR or AED.");
+    return rpc(
+      "nool_admin_set_variant_cost",
+      {
+        p_variant_id: uuid(costRoute[1]),
+        p_wholesale_minor: integer(body.wholesaleMinor, "wholesale cost", 0, 100000000),
+        p_currency: currency,
+        p_landed_aed_minor:
+          body.landedAedMinor === null || body.landedAedMinor === undefined
+            ? null
+            : integer(body.landedAedMinor, "landed cost", 0, 100000000),
+      },
+      { token: actor.token },
+    );
+  }
+  if (method === "POST" && path === "admin/staff") {
+    const actor = await requireStaff(ctx, ["owner"]);
+    const role = text(body.role, "role", 3, 20);
+    if (!["owner", "operations", "catalogue"].includes(role))
+      throw new AppError(400, "INVALID_INPUT", "Choose a role.");
+    return rpc<StaffMember[]>(
+      "nool_admin_add_staff",
+      { p_email: email(body.email), p_role: role },
+      { token: actor.token },
+    );
+  }
+  const staffRoute = path.match(/^admin\/staff\/([^/]+)$/);
+  if (method === "PATCH" && staffRoute) {
+    const actor = await requireStaff(ctx, ["owner"]);
+    const role = text(body.role, "role", 3, 20);
+    if (!["owner", "operations", "catalogue"].includes(role) || typeof body.active !== "boolean")
+      throw new AppError(400, "INVALID_INPUT", "Choose a role and status.");
+    return rpc<StaffMember[]>(
+      "nool_admin_update_staff",
+      { p_user_id: uuid(staffRoute[1]), p_role: role, p_active: body.active },
+      { token: actor.token },
+    );
+  }
+  if (method === "PATCH" && path === "admin/settings") {
+    const actor = await requireStaff(ctx, ["owner"]);
+    const input: Record<string, unknown> = {};
+    if (body.orderingEnabled !== undefined) {
+      if (typeof body.orderingEnabled !== "boolean")
+        throw new AppError(400, "INVALID_INPUT", "Choose whether ordering is open.");
+      input.orderingEnabled = body.orderingEnabled;
+    }
+    if (body.whatsappNumber !== undefined) {
+      const number = body.whatsappNumber === null ? null : text(body.whatsappNumber, "WhatsApp number", 8, 16).replace(/^\+/, "");
+      if (number !== null && !/^[1-9]\d{7,14}$/.test(number))
+        throw new AppError(400, "INVALID_INPUT", "Enter the number with country code, digits only, like 9715XXXXXXXX.");
+      input.whatsappNumber = number;
+    }
+    for (const key of ["defaultDeliveryMinor", "freeDeliveryThresholdMinor"] as const)
+      if (body[key] !== undefined) input[key] = integer(body[key], key, 0, 10000000);
+    if (body.supportEmail !== undefined)
+      input.supportEmail = body.supportEmail === null || body.supportEmail === "" ? null : email(body.supportEmail);
+    return rpc<CommerceSettings>(
+      "nool_admin_update_settings",
+      { p_input: input },
+      { token: actor.token },
+    );
+  }
   throw new AppError(404, "NOT_FOUND", "This service is not available.");
+}
+const IMAGE_TYPES: Record<string, { ext: string; magic: (b: Buffer) => boolean }> = {
+  "image/jpeg": { ext: "jpg", magic: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  "image/png": { ext: "png", magic: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
+  "image/webp": { ext: "webp", magic: (b) => b.toString("ascii", 0, 4) === "RIFF" && b.toString("ascii", 8, 12) === "WEBP" },
+};
+/** Uploads one approved catalogue photograph to the public `catalogue` bucket. */
+async function uploadMedia(ctx: RequestContext) {
+  const env = requireEnvironment();
+  await requireStaff(ctx, ["owner", "catalogue"]);
+  if (env.demo)
+    throw new AppError(
+      409,
+      "DEMO_MODE",
+      "Photo upload needs the real storage service. In the demo, choose one of the existing photographs.",
+    );
+  const type = (ctx.request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+  const kind = IMAGE_TYPES[type];
+  const maxBytes = 4 * 1024 * 1024;
+  if (!kind) throw new AppError(415, "INVALID_IMAGE", "Upload a JPEG, PNG or WebP photograph.");
+  if (Number(ctx.request.headers.get("content-length") || 0) > maxBytes)
+    throw new AppError(413, "PAYLOAD_TOO_LARGE", "Use a photograph under 4 MB.");
+  const bytes = Buffer.from(await ctx.request.arrayBuffer());
+  if (bytes.length > maxBytes || bytes.length < 100 || !kind.magic(bytes))
+    throw new AppError(400, "INVALID_IMAGE", "This file is not a supported photograph under 4 MB.");
+  const objectPath = `products/${randomUUID()}.${kind.ext}`;
+  let response: Response;
+  try {
+    response = await fetch(`${env.url}/storage/v1/object/catalogue/${objectPath}`, {
+      method: "POST",
+      headers: {
+        apikey: env.secretKey,
+        ...(env.secretKey.startsWith("sb_secret_") ? {} : { Authorization: `Bearer ${env.secretKey}` }),
+        "Content-Type": type,
+        "Cache-Control": "31536000",
+        "x-upsert": "false",
+      },
+      body: bytes,
+      redirect: "error",
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch {
+    throw new AppError(503, "BACKEND_UNAVAILABLE", "The photograph could not be uploaded. Please try again.");
+  }
+  if (!response.ok)
+    throw new AppError(503, "BACKEND_UNAVAILABLE", "The photograph could not be stored. Check that the catalogue storage bucket exists.");
+  return { url: `${new URL(env.url).origin}/storage/v1/object/public/catalogue/${objectPath}` };
 }
 export async function handleApi(request: Request): Promise<Response> {
   const ctx = new RequestContext(request);

@@ -5,6 +5,7 @@ import { environment, requireEnvironment } from "./env";
 import { digest, randomToken, seal, unseal } from "./crypto";
 import type { RequestContext } from "./http";
 import { rpc, supabase } from "./supabase";
+import { DEMO_USERS, type DemoRole } from "./local-db";
 
 type Tokens = {
   access_token: string;
@@ -78,9 +79,53 @@ export function storeTokens(
   );
   return session;
 }
+type DemoSession = { userId: string; loggedAt: number };
+/** Demo mode only: signs in as one of the seeded practice staff accounts. */
+export function demoSignIn(ctx: RequestContext, role: DemoRole) {
+  const env = requireEnvironment();
+  if (!env.demo)
+    throw new AppError(404, "NOT_FOUND", "This service is not available.");
+  ctx.setCookie(
+    "nool-demo",
+    seal(
+      { userId: DEMO_USERS[role].id, loggedAt: Date.now() } satisfies DemoSession,
+      env.sessionSecret,
+    ),
+    8 * 60 * 60,
+  );
+  ctx.cookies.set(
+    ctx.cookieName("nool-demo"),
+    ctx.outgoingCookies.at(-1)!.split(";")[0].split("=").slice(1).join("="),
+  );
+}
+function demoActor(ctx: RequestContext, secret: string): Actor | null {
+  const stored = unseal<DemoSession>(ctx.readCookie("nool-demo"), secret);
+  const account = Object.values(DEMO_USERS).find(
+    (user) => user.id === stored?.userId,
+  );
+  if (!stored || !account || typeof stored.loggedAt !== "number") return null;
+  return {
+    session: {
+      accessToken: "",
+      refreshToken: "",
+      expiresAt: stored.loggedAt + 8 * 60 * 60 * 1000,
+      loggedAt: stored.loggedAt,
+      absoluteExpiresAt: stored.loggedAt + 8 * 60 * 60 * 1000,
+    },
+    user: {
+      id: account.id,
+      email: account.email,
+      factors: [{ id: account.session, factor_type: "totp", status: "verified" }],
+    },
+    token: `demo:${account.id}`,
+    aal: "aal2",
+    sessionId: account.session,
+  };
+}
 export async function currentActor(ctx: RequestContext): Promise<Actor | null> {
   const env = environment();
   if (!env.configured) return null;
+  if (env.demo) return demoActor(ctx, env.sessionSecret);
   let session = unseal<StoredSession>(
     ctx.readCookie("nool-session"),
     env.sessionSecret,

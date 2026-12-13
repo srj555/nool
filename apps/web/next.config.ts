@@ -7,6 +7,11 @@ const media = process.env.NEXT_PUBLIC_SUPABASE_URL
 const config: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  // The demo backend runs PostgreSQL compiled to WebAssembly; keep its files intact.
+  serverExternalPackages: ["@electric-sql/pglite"],
+  outputFileTracingIncludes: {
+    "/api/*": ["./node_modules/@electric-sql/pglite/dist/**/*"],
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns:

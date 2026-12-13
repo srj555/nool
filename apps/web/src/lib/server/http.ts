@@ -43,11 +43,16 @@ export class RequestContext {
     return new Response(JSON.stringify(data), { status, headers });
   }
 }
-export function assertSameOrigin(request: Request) {
+export function assertSameOrigin(
+  request: Request,
+  contentType = "application/json",
+) {
   const env = environment();
   const origin = request.headers.get("origin");
   const allowed = new Set<string>();
   if (env.origin) allowed.add(env.origin);
+  // The demo has no fixed public address; its own host is the only allowed origin.
+  if (env.demo) allowed.add(new URL(request.url).origin);
   if (process.env.VERCEL_URL) allowed.add(`https://${process.env.VERCEL_URL}`);
   const local = new URL(request.url);
   if (
@@ -69,7 +74,7 @@ export function assertSameOrigin(request: Request) {
     !request.headers
       .get("content-type")
       ?.toLowerCase()
-      .startsWith("application/json")
+      .startsWith(contentType)
   )
     throw new AppError(
       415,

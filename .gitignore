@@ -11,3 +11,5 @@ test-results/
 playwright-report/
 *.log
 .DS_Store
+# Generated from supabase/migrations by apps/web/scripts/embed-migrations.mjs
+apps/web/src/lib/server/migrations.generated.ts

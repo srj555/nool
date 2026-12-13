@@ -1,5 +1,10 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { unavailable } from "./errors";
+
+// Demo mode has no shared secret store; each server process signs its own cookies.
+const demoSecret = randomBytes(32).toString("base64url");
+export const DEMO_WHATSAPP_NUMBER = "971000000000";
 
 export function environment() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || "";
@@ -50,6 +55,22 @@ export function environment() {
     notPlaceholder(secretKey) &&
     notPlaceholder(sessionSecret) &&
     sessionSecret.length >= 32;
+  // Demo mode only applies when no real backend is configured, so it can never
+  // shadow production. It is opt-in through NOOL_DEMO_MODE=true.
+  const demo = !configured && process.env.NOOL_DEMO_MODE === "true";
+  if (demo)
+    return {
+      url: "demo://local",
+      publishableKey: "",
+      secretKey: "",
+      sessionSecret: sessionSecret.length >= 32 ? sessionSecret : demoSecret,
+      origin: validOrigin ? origin : "",
+      whatsapp: DEMO_WHATSAPP_NUMBER,
+      configured: true,
+      demo: true,
+      whatsappConfigured: true,
+      commerceEnabled: true,
+    };
   return {
     url,
     publishableKey,
@@ -58,6 +79,7 @@ export function environment() {
     origin,
     whatsapp,
     configured,
+    demo: false,
     whatsappConfigured: /^[1-9]\d{7,14}$/.test(whatsapp),
     commerceEnabled: process.env.NOOL_COMMERCE_ENABLED === "true",
   };

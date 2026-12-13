@@ -34,15 +34,16 @@ before(async () => {
     create function auth.role() returns text language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.role',true),''),current_user) $$;
     create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $$;
     grant usage on schema auth to anon,authenticated,service_role;`);
-  await db.exec(
-    await readFile(
-      new URL(
-        "../../../supabase/migrations/202612040001_commerce_foundation.sql",
-        import.meta.url,
+  for (const migration of [
+    "202612040001_commerce_foundation.sql",
+    "202612130001_admin_operations.sql",
+  ])
+    await db.exec(
+      await readFile(
+        new URL(`../../../supabase/migrations/${migration}`, import.meta.url),
+        "utf8",
       ),
-      "utf8",
-    ),
-  );
+    );
 });
 after(async () => {
   await db.close();

@@ -33,7 +33,13 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
-      {!admin && config?.mode !== "live" && (
+      {!admin && config?.demo && (
+        <div className="announcement">
+          Demo store <span aria-hidden="true">·</span> Practice data. Nothing
+          here is a real order.
+        </div>
+      )}
+      {!admin && !config?.demo && config?.mode !== "live" && (
         <div className="announcement">
           A first look at NOOL <span aria-hidden="true">·</span> Sample
           collection. Orders open soon.

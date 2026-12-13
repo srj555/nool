@@ -628,6 +628,13 @@ export function RequestContent({ id }: { id: string }) {
               target="_blank"
               rel="noopener noreferrer"
               className="button button-whatsapp"
+              onClick={() => {
+                // A funnel signal for the team; it never blocks opening WhatsApp.
+                void api(`/api/requests/${encodeURIComponent(request.id)}/whatsapp-opened`, {
+                  method: "POST",
+                  body: {},
+                }).catch(() => undefined);
+              }}
             >
               <Icon name="whatsapp" size={20} />
               Open WhatsApp

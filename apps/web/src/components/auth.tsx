@@ -185,6 +185,8 @@ export function AuthContent({ admin = false }: { admin?: boolean }) {
           <p className="loading-line" role="status">
             Just a moment…
           </p>
+        ) : admin && config?.demo ? (
+          <DemoStaffPicker onSignedIn={refreshSession} />
         ) : admin && session?.authenticated && !session.staff ? (
           <>
             <div className="notice warning">
@@ -403,5 +405,48 @@ export function AuthContent({ admin = false }: { admin?: boolean }) {
         )}
       </div>
     </div>
+  );
+}
+
+function DemoStaffPicker({ onSignedIn }: { onSignedIn: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(""),
+    [error, setError] = useState("");
+  const roles = [
+    ["owner", "Owner", "Everything: orders, products, stock and costs, team, settings"],
+    ["operations", "Orders", "Quotes, confirmations, packing and delivery"],
+    ["catalogue", "Catalogue", "Products, photos, sizes, stock counts and boutiques"],
+  ] as const;
+  async function signIn(role: string) {
+    setBusy(role);
+    setError("");
+    try {
+      await api("/api/demo/sign-in", { method: "POST", body: { role } });
+      await onSignedIn();
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusy("");
+    }
+  }
+  return (
+    <>
+      <p className="auth-intro">
+        This is the demo workspace with practice data. Pick a role to look around. Real team members
+        sign in with an emailed code and an authenticator app.
+      </p>
+      <div className="demo-roles">
+        {roles.map(([role, label, help]) => (
+          <button key={role} className="demo-role" onClick={() => void signIn(role)} disabled={!!busy}>
+            <strong>{busy === role ? "Opening…" : label}</strong>
+            <span>{help}</span>
+          </button>
+        ))}
+      </div>
+      {error && (
+        <p role="alert" className="notice error">
+          {error}
+        </p>
+      )}
+    </>
   );
 }

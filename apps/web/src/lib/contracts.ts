@@ -27,6 +27,12 @@ export type Boutique = {
   description: string;
   image: string | null;
   isExample?: boolean;
+  /** Staff-only fields. */
+  active?: boolean;
+  sellerAgreementConfirmed?: boolean;
+  contactName?: string | null;
+  productCount?: number;
+  publishedCount?: number;
 };
 export type Variant = {
   id: string;
@@ -40,6 +46,7 @@ export type Variant = {
   fulfilmentMode: FulfilmentMode;
   leadTimeMinDays: number | null;
   leadTimeMaxDays: number | null;
+  active?: boolean;
 };
 export type Product = {
   id: string;
@@ -56,6 +63,7 @@ export type Product = {
   priceMinor: number;
   isExample?: boolean;
   status?: "draft" | "published" | "archived";
+  photographyPermissionConfirmed?: boolean;
 };
 export type Catalogue = {
   source: "sample" | "database";
@@ -71,6 +79,7 @@ export type PublicConfig = {
   businessWhatsappConfigured: boolean;
   currency: "AED";
   messages: string[];
+  demo: boolean;
 };
 export type SessionView = {
   authenticated: boolean;
@@ -135,6 +144,7 @@ export type RequestRecord = {
   expiresAt: string;
   whatsappUrl: string | null;
   paymentStatus: "not_collected";
+  whatsappOpenedAt?: string | null;
 };
 export type RequestList = { requests: RequestRecord[] };
 export type MfaEnrollment = {
@@ -144,6 +154,7 @@ export type MfaEnrollment = {
   uri: string;
 };
 export type AdminDashboard = {
+  role: StaffRole;
   requests: RequestRecord[];
   products: Product[];
   boutiques: Boutique[];
@@ -185,4 +196,83 @@ export type ProductDraftInput = {
     leadTimeMinDays?: number | null;
     leadTimeMaxDays?: number | null;
   }[];
+};
+export type InventoryVariant = {
+  id: string;
+  productId: string;
+  productName: string;
+  productStatus: "draft" | "published" | "archived";
+  boutiqueName: string;
+  sku: string;
+  size: string;
+  color: string;
+  priceMinor: number;
+  stockOnHand: number;
+  reservedQuantity: number;
+  availableQuantity: number;
+  fulfilmentMode: FulfilmentMode;
+  leadTimeMinDays: number | null;
+  leadTimeMaxDays: number | null;
+  active: boolean;
+  /** Owner only. */
+  wholesaleMinor?: number | null;
+  wholesaleCurrency?: "AED" | "INR" | null;
+  landedAedMinor?: number | null;
+};
+export type InventoryMovement = {
+  id: string;
+  variantId: string;
+  sku: string;
+  requestId: string | null;
+  delta: number;
+  reservedDelta: number;
+  reason: string;
+  actorEmail: string | null;
+  createdAt: string;
+};
+export type AdminInventory = {
+  variants: InventoryVariant[];
+  movements: InventoryMovement[];
+};
+export type StaffMember = {
+  userId: string;
+  email: string;
+  role: StaffRole;
+  active: boolean;
+  createdAt: string;
+  isYou: boolean;
+};
+export type CommerceSettings = {
+  orderingEnabled: boolean;
+  whatsappNumber: string | null;
+  defaultDeliveryMinor: number;
+  freeDeliveryThresholdMinor: number;
+  supportEmail: string | null;
+  updatedAt: string;
+};
+export type ActivityEvent = {
+  id: string;
+  action: string;
+  entityId: string | null;
+  details: Record<string, unknown>;
+  actorEmail: string | null;
+  createdAt: string;
+};
+export type AdminInsights = {
+  funnel: {
+    requests30d: number;
+    whatsappOpened30d: number;
+    quoted30d: number;
+    confirmed30d: number;
+    delivered30d: number;
+    confirmedValue30dMinor: number;
+  } | null;
+  stock: {
+    physicalUnits: number;
+    reservedUnits: number;
+    sellableUnits: number;
+    madeToOrderVariants: number;
+    activeBoutiques: number;
+  };
+  byStatus: Partial<Record<RequestStatus, number>>;
 };
